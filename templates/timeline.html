@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>护理事件时间线</title>
+    <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --primary-dark: #1d4ed8;
+            --success: #16a34a;
+            --warning: #f59e0b;
+            --danger: #dc2626;
+            --bg: #f8fafc;
+            --card-bg: #ffffff;
+            --text: #1e293b;
+            --text-muted: #64748b;
+            --border: #e2e8f0;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.6;
+            min-height: 100vh;
+        }
+
+        .header {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+            color: white;
+            padding: 24px 32px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        .header h1 {
+            font-size: 24px;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+
+        .header .meta {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 24px;
+        }
+
+        .card {
+            background: var(--card-bg);
+            border-radius: 12px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            margin-bottom: 24px;
+            overflow: hidden;
+        }
+
+        .card-header {
+            padding: 16px 24px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        .card-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: var(--text);
+        }
+
+        .card-body {
+            padding: 24px;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+
+        .stat-item {
+            background: var(--bg);
+            padding: 16px;
+            border-radius: 8px;
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 28px;
+            font-weight: 700;
+            color: var(--primary);
+        }
+
+        .stat-label {
+            font-size: 13px;
+            color: var(--text-muted);
+            margin-top: 4px;
+        }
+
+        .filters {
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+            margin-bottom: 24px;
+            padding: 16px;
+            background: var(--bg);
+            border-radius: 8px;
+        }
+
+        .filter-group {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .filter-group label {
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--text-muted);
+            text-transform: uppercase;
+        }
+
+        .filter-group input[type="datetime-local"],
+        .filter-group select {
+            padding: 8px 12px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            font-size: 14px;
+            min-width: 180px;
+        }
+
+        .event-types {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .event-type-chip {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            padding: 6px 12px;
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            font-size: 13px;
+            cursor: pointer;
+            transition: all 0.2s;
+            user-select: none;
+        }
+
+        .event-type-chip:hover {
+            background: var(--border);
+        }
+
+        .event-type-chip.active {
+            background: var(--primary);
+            color: white;
+            border-color: var(--primary);
+        }
+
+        .event-type-chip .icon {
+            font-size: 16px;
+        }
+
+        .timeline-wrapper {
+            position: relative;
+            padding-left: 40px;
+        }
+
+        .timeline-line {
+            position: absolute;
+            left: 15px;
+            top: 0;
+            bottom: 0;
+            width: 2px;
+            background: var(--border);
+        }
+
+        .timeline-node {
+            position: relative;
+            padding: 16px;
+            margin-bottom: 16px;
+            background: var(--bg);
+            border-radius: 8px;
+            border-left: 4px solid var(--primary);
+            transition: all 0.2s;
+        }
+
+        .timeline-node:hover {
+            background: white;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            transform: translateX(4px);
+        }
+
+        .timeline-node.hidden {
+            display: none;
+        }
+
+        .timeline-dot {
+            position: absolute;
+            left: -33px;
+            top: 20px;
+            width: 24px;
+            height: 24px;
+            background: var(--primary);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            color: white;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+
+        .node-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 8px;
+        }
+
+        .node-type {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .node-type .icon {
+            font-size: 24px;
+        }
+
+        .node-type .name {
+            font-weight: 600;
+            font-size: 16px;
+        }
+
+        .node-time {
+            font-size: 13px;
+            color: var(--text-muted);
+            text-align: right;
+        }
+
+        .node-time .time {
+            font-weight: 600;
+            color: var(--primary);
+        }
+
+        .node-text {
+            font-size: 14px;
+            color: var(--text);
+            margin-bottom: 8px;
+            padding: 8px;
+            background: white;
+            border-radius: 4px;
+        }
+
+        .node-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .confidence {
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+
+        .confidence-bar {
+            width: 60px;
+            height: 4px;
+            background: var(--border);
+            border-radius: 2px;
+            overflow: hidden;
+            display: inline-block;
+            vertical-align: middle;
+            margin-left: 6px;
+        }
+
+        .confidence-fill {
+            height: 100%;
+            background: var(--success);
+            border-radius: 2px;
+        }
+
+        .node-interval {
+            font-size: 12px;
+            color: var(--text-muted);
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .node-interval::before {
+            content: '';
+            display: inline-block;
+            width: 20px;
+            height: 1px;
+            background: var(--border);
+        }
+
+        .actions {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            border-radius: 6px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            border: none;
+            transition: all 0.2s;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .btn-primary {
+            background: var(--primary);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: var(--primary-dark);
+        }
+
+        .btn-secondary {
+            background: var(--bg);
+            color: var(--text);
+            border: 1px solid var(--border);
+        }
+
+        .btn-secondary:hover {
+            background: var(--border);
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 48px 24px;
+            color: var(--text-muted);
+        }
+
+        .empty-state .icon {
+            font-size: 48px;
+            margin-bottom: 16px;
+        }
+
+        .empty-state h3 {
+            font-size: 18px;
+            margin-bottom: 8px;
+            color: var(--text);
+        }
+
+        @media (max-width: 768px) {
+            .header {
+                padding: 16px;
+            }
+
+            .container {
+                padding: 16px;
+            }
+
+            .card-body {
+                padding: 16px;
+            }
+
+            .filters {
+                flex-direction: column;
+            }
+
+            .filter-group input[type="datetime-local"],
+            .filter-group select {
+                width: 100%;
+            }
+
+            .stats {
+                grid-template-columns: repeat(2, 1fr);
+            }
+
+            .timeline-wrapper {
+                padding-left: 32px;
+            }
+
+            .timeline-dot {
+                width: 20px;
+                height: 20px;
+                left: -28px;
+                font-size: 10px;
+            }
+
+            .node-header {
+                flex-direction: column;
+                gap: 8px;
+            }
+
+            .actions {
+                width: 100%;
+            }
+
+            .btn {
+                flex: 1;
+                justify-content: center;
+            }
+        }
+
+        #timeline-container {
+            min-height: 200px;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>📋 护理事件时间线</h1>
+        <div class="meta" id="patient-info">患者ID: -- | 时间范围: --</div>
+    </div>
+
+    <div class="container">
+        <div class="stats" id="stats">
+            <div class="stat-item">
+                <div class="stat-value" id="stat-count">0</div>
+                <div class="stat-label">护理事件总数</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value" id="stat-hours">0</div>
+                <div class="stat-label">时间跨度（小时）</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value" id="stat-types">0</div>
+                <div class="stat-label">事件类型数</div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <span class="card-title">筛选条件</span>
+                <div class="actions">
+                    <button class="btn btn-secondary" onclick="resetFilters()">重置筛选</button>
+                    <button class="btn btn-primary" onclick="exportPNG()">📷 导出 PNG</button>
+                    <button class="btn btn-primary" onclick="exportPDF()">📄 导出 PDF</button>
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="filters">
+                    <div class="filter-group">
+                        <label>开始时间</label>
+                        <input type="datetime-local" id="filter-start">
+                    </div>
+                    <div class="filter-group">
+                        <label>结束时间</label>
+                        <input type="datetime-local" id="filter-end">
+                    </div>
+                    <div class="filter-group">
+                        <label>事件类型</label>
+                        <div class="event-types" id="event-type-filters"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <span class="card-title">时间线</span>
+                <span style="font-size: 13px; color: var(--text-muted);" id="timeline-info">共 0 个事件</span>
+            </div>
+            <div class="card-body">
+                <div id="timeline-container">
+                    <div class="timeline-wrapper" id="timeline-wrapper"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 全局数据
+        let timelineData = null;
+        let activeEventTypes = new Set();
+
+        // 图标映射
+        const ICONS = {
+            '翻身': '🔄',
+            '口腔护理': '🪥',
+            '疼痛评估': '💉',
+            '输液': '💧',
+            '吸氧': '🌬️',
+            '导尿': '🚰',
+            '血糖监测': '🩸',
+            '生命体征': '📊',
+            '俯卧位通气': '🫁',
+            '约束护理': '⛓️'
+        };
+
+        // 加载数据
+        async function loadData() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const dataFile = urlParams.get('data') || 'timeline_data.json';
+
+            try {
+                const response = await fetch(dataFile);
+                if (!response.ok) throw new Error('数据文件不存在');
+                timelineData = await response.json();
+                renderTimeline();
+            } catch (e) {
+                // 尝试从 inline 数据读取
+                const inlineData = urlParams.get('inline');
+                if (inlineData) {
+                    try {
+                        timelineData = JSON.parse(decodeURIComponent(inlineData));
+                        renderTimeline();
+                    } catch (e2) {
+                        showEmptyState('数据加载失败: ' + e.message);
+                    }
+                } else {
+                    showEmptyState('请通过 ?data=timeline_data.json 提供数据文件');
+                }
+            }
+        }
+
+        function showEmptyState(message) {
+            document.getElementById('timeline-wrapper').innerHTML = `
+                <div class="empty-state">
+                    <div class="icon">📭</div>
+                    <h3>暂无数据</h3>
+                    <p>${message}</p>
+                </div>
+            `;
+        }
+
+        function renderTimeline() {
+            if (!timelineData || !timelineData.nodes || timelineData.nodes.length === 0) {
+                showEmptyState('时间线中没有事件');
+                return;
+            }
+
+            const { nodes, edges, metadata } = timelineData;
+
+            // 更新统计
+            document.getElementById('stat-count').textContent = nodes.length;
+            document.getElementById('stat-hours').textContent = metadata?.total_hours?.toFixed(1) || '0';
+            document.getElementById('stat-types').textContent = Object.keys(metadata?.event_type_summary || {}).length;
+
+            // 更新患者信息
+            if (metadata) {
+                const startStr = metadata.start_time ? new Date(metadata.start_time).toLocaleString('zh-CN') : '--';
+                const endStr = metadata.end_time ? new Date(metadata.end_time).toLocaleString('zh-CN') : '--';
+                document.getElementById('patient-info').textContent =
+                    `患者ID: ${metadata.patient_id || '--'} | 时间范围: ${startStr} - ${endStr}`;
+            }
+
+            // 生成事件类型筛选器
+            const eventTypes = [...new Set(nodes.map(n => n.event_type))];
+            const filterContainer = document.getElementById('event-type-filters');
+            filterContainer.innerHTML = eventTypes.map(type => `
+                <div class="event-type-chip active" data-type="${type}" onclick="toggleEventType('${type}')">
+                    <span class="icon">${ICONS[type] || '📋'}</span>
+                    <span>${type}</span>
+                </div>
+            `).join('');
+
+            // 默认全部激活
+            activeEventTypes = new Set(eventTypes);
+
+            // 渲染时间线
+            renderTimelineNodes(nodes, edges);
+
+            // 设置筛选器的默认值
+            if (metadata?.start_time) {
+                document.getElementById('filter-start').value = metadata.start_time.slice(0, 16);
+            }
+            if (metadata?.end_time) {
+                document.getElementById('filter-end').value = metadata.end_time.slice(0, 16);
+            }
+        }
+
+        function renderTimelineNodes(nodes, edges) {
+            const wrapper = document.getElementById('timeline-wrapper');
+            const edgeMap = {};
+            edges.forEach(e => { edgeMap[e.to] = e; });
+
+            document.getElementById('timeline-info').textContent = `共 ${nodes.length} 个事件`;
+
+            wrapper.innerHTML = `
+                <div class="timeline-line"></div>
+                ${nodes.map((node, idx) => {
+                    const edge = edgeMap[node.id];
+                    const time = node.timestamp ? new Date(node.timestamp) : null;
+                    const timeStr = time ? time.toLocaleString('zh-CN') : '时间未知';
+                    const confidencePct = Math.round((node.confidence || 0) * 100);
+
+                    return `
+                        <div class="timeline-node" data-type="${node.event_type}" data-time="${node.timestamp || ''}">
+                            <div class="timeline-dot">${node.icon || '📋'}</div>
+                            <div class="node-header">
+                                <div class="node-type">
+                                    <span class="icon">${ICONS[node.event_type] || '📋'}</span>
+                                    <span class="name">${node.event_type}</span>
+                                </div>
+                                <div class="node-time">
+                                    <div class="time">${timeStr}</div>
+                                </div>
+                            </div>
+                            <div class="node-text">${node.raw_text || ''}</div>
+                            <div class="node-footer">
+                                <div class="confidence">
+                                    可信度: ${confidencePct}%
+                                    <span class="confidence-bar">
+                                        <span class="confidence-fill" style="width: ${confidencePct}%"></span>
+                                    </span>
+                                </div>
+                                ${edge ? `<div class="node-interval">→ ${edge.duration_text}</div>` : ''}
+                            </div>
+                        </div>
+                    `;
+                }).join('')}
+            `;
+        }
+
+        function toggleEventType(type) {
+            const chip = document.querySelector(`.event-type-chip[data-type="${type}"]`);
+            if (activeEventTypes.has(type)) {
+                activeEventTypes.delete(type);
+                chip.classList.remove('active');
+            } else {
+                activeEventTypes.add(type);
+                chip.classList.add('active');
+            }
+            applyFilters();
+        }
+
+        function resetFilters() {
+            // 重置事件类型
+            document.querySelectorAll('.event-type-chip').forEach(chip => {
+                chip.classList.add('active');
+            });
+            activeEventTypes = new Set([...document.querySelectorAll('.event-type-chip')].map(c => c.dataset.type));
+
+            // 重置时间
+            document.getElementById('filter-start').value = '';
+            document.getElementById('filter-end').value = '';
+
+            applyFilters();
+        }
+
+        function applyFilters() {
+            const startTime = document.getElementById('filter-start').value;
+            const endTime = document.getElementById('filter-end').value;
+
+            document.querySelectorAll('.timeline-node').forEach(node => {
+                const type = node.dataset.type;
+                const time = node.dataset.time;
+
+                let visible = activeEventTypes.has(type);
+
+                // 时间筛选
+                if (startTime && time) {
+                    const nodeTime = new Date(time);
+                    const start = new Date(startTime);
+                    if (nodeTime < start) visible = false;
+                }
+                if (endTime && time) {
+                    const nodeTime = new Date(time);
+                    const end = new Date(endTime);
+                    if (nodeTime > end) visible = false;
+                }
+
+                node.classList.toggle('hidden', !visible);
+            });
+
+            // 更新显示数量
+            const visibleCount = document.querySelectorAll('.timeline-node:not(.hidden)').length;
+            document.getElementById('timeline-info').textContent = `共 ${visibleCount} 个事件（筛选后）`;
+        }
+
+        // 事件监听
+        document.getElementById('filter-start').addEventListener('change', applyFilters);
+        document.getElementById('filter-end').addEventListener('change', applyFilters);
+
+        async function exportPNG() {
+            const container = document.getElementById('timeline-container');
+            try {
+                const canvas = await html2canvas(container, { scale: 2, backgroundColor: '#ffffff' });
+                const link = document.createElement('a');
+                link.download = `护理时间线_${Date.now()}.png`;
+                link.href = canvas.toDataURL('image/png');
+                link.click();
+            } catch (e) {
+                alert('导出失败: ' + e.message);
+            }
+        }
+
+        async function exportPDF() {
+            const container = document.getElementById('timeline-container');
+            try {
+                const canvas = await html2canvas(container, { scale: 2, backgroundColor: '#ffffff' });
+                const imgData = canvas.toDataURL('image/png');
+                const pdf = new jsPDF('p', 'mm', 'a4');
+                const width = pdf.internal.pageSize.getWidth();
+                const height = (canvas.height * width) / canvas.width;
+                pdf.addImage(imgData, 'PNG', 0, 0, width, height);
+                pdf.save(`护理时间线_${Date.now()}.pdf`);
+            } catch (e) {
+                alert('导出失败: ' + e.message);
+            }
+        }
+
+        // 初始化
+        document.addEventListener('DOMContentLoaded', loadData);
+    </script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+</body>
+</html>

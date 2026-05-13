@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>护理行为覆盖率报告</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --primary-dark: #1d4ed8;
+            --success: #16a34a;
+            --success-bg: #dcfce7;
+            --warning: #f59e0b;
+            --warning-bg: #fef3c7;
+            --danger: #dc2626;
+            --danger-bg: #fee2e2;
+            --bg: #f8fafc;
+            --card-bg: #ffffff;
+            --text: #1e293b;
+            --text-muted: #64748b;
+            --border: #e2e8f0;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.6;
+            min-height: 100vh;
+        }
+
+        .header {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+            color: white;
+            padding: 24px 32px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        .header h1 {
+            font-size: 24px;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+
+        .header .meta {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 24px;
+        }
+
+        .filter-bar {
+            background: var(--card-bg);
+            border-radius: 8px;
+            padding: 16px 20px;
+            margin-bottom: 24px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+            display: flex;
+            flex-wrap: wrap;
+            gap: 16px;
+            align-items: center;
+        }
+
+        .filter-bar label {
+            font-weight: 500;
+            color: var(--text-muted);
+            font-size: 14px;
+        }
+
+        .filter-bar input[type="datetime-local"] {
+            padding: 8px 12px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            font-size: 14px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .filter-bar input[type="datetime-local"]:focus {
+            border-color: var(--primary);
+        }
+
+        .filter-bar .btn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 6px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .filter-bar .btn-primary {
+            background: var(--primary);
+            color: white;
+        }
+
+        .filter-bar .btn-primary:hover {
+            background: var(--primary-dark);
+        }
+
+        .filter-bar .btn-secondary {
+            background: var(--bg);
+            color: var(--text);
+            border: 1px solid var(--border);
+        }
+
+        .filter-bar .btn-secondary:hover {
+            background: var(--border);
+        }
+
+        .summary-cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+
+        .summary-card {
+            background: var(--card-bg);
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+        }
+
+        .summary-card .label {
+            font-size: 13px;
+            color: var(--text-muted);
+            margin-bottom: 8px;
+        }
+
+        .summary-card .value {
+            font-size: 28px;
+            font-weight: 700;
+            color: var(--text);
+        }
+
+        .summary-card .value.success { color: var(--success); }
+        .summary-card .value.warning { color: var(--warning); }
+        .summary-card .value.danger { color: var(--danger); }
+
+        .summary-card .sub {
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-top: 4px;
+        }
+
+        .chart-section {
+            background: var(--card-bg);
+            border-radius: 8px;
+            padding: 24px;
+            margin-bottom: 24px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+        }
+
+        .chart-section h2 {
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 16px;
+            color: var(--text);
+        }
+
+        .chart-container {
+            position: relative;
+            height: 300px;
+        }
+
+        .table-section {
+            background: var(--card-bg);
+            border-radius: 8px;
+            padding: 24px;
+            margin-bottom: 24px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+        }
+
+        .table-section h2 {
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 16px;
+            color: var(--text);
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th, td {
+            padding: 12px 16px;
+            text-align: left;
+            border-bottom: 1px solid var(--border);
+        }
+
+        th {
+            background: var(--bg);
+            font-weight: 600;
+            font-size: 13px;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        tr:hover {
+            background: var(--bg);
+        }
+
+        td {
+            font-size: 14px;
+        }
+
+        .status {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 500;
+        }
+
+        .status.success {
+            background: var(--success-bg);
+            color: var(--success);
+        }
+
+        .status.warning {
+            background: var(--warning-bg);
+            color: var(--warning);
+        }
+
+        .status.danger {
+            background: var(--danger-bg);
+            color: var(--danger);
+        }
+
+        .rate-bar {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .rate-bar .bar {
+            flex: 1;
+            height: 8px;
+            background: var(--bg);
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .rate-bar .bar-fill {
+            height: 100%;
+            border-radius: 4px;
+            transition: width 0.3s;
+        }
+
+        .rate-bar .bar-fill.success { background: var(--success); }
+        .rate-bar .bar-fill.warning { background: var(--warning); }
+        .rate-bar .bar-fill.danger { background: var(--danger); }
+
+        .rate-bar .text {
+            min-width: 50px;
+            text-align: right;
+            font-size: 13px;
+            font-weight: 500;
+        }
+
+        .actions {
+            display: flex;
+            gap: 12px;
+            margin-top: 24px;
+        }
+
+        .actions .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 6px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .actions .btn-print {
+            background: var(--text);
+            color: white;
+        }
+
+        .actions .btn-print:hover {
+            background: #0f172a;
+        }
+
+        .actions .btn-export {
+            background: var(--primary);
+            color: white;
+        }
+
+        .actions .btn-export:hover {
+            background: var(--primary-dark);
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: var(--text-muted);
+        }
+
+        .empty-state svg {
+            width: 64px;
+            height: 64px;
+            margin-bottom: 16px;
+            opacity: 0.5;
+        }
+
+        @media print {
+            .filter-bar, .actions { display: none; }
+            .header { background: var(--primary) !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            .card { box-shadow: none; border: 1px solid var(--border); }
+        }
+
+        @media (max-width: 768px) {
+            .container { padding: 16px; }
+            .filter-bar { flex-direction: column; align-items: stretch; }
+            .summary-cards { grid-template-columns: 1fr; }
+            table { font-size: 12px; }
+            th, td { padding: 8px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>护理行为覆盖率报告</h1>
+        <div class="meta">
+            <span id="report-time">生成时间：--</span> |
+            <span id="time-range">统计时段：--</span>
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="filter-bar">
+            <label>开始时间：</label>
+            <input type="datetime-local" id="start-time" value="2024-01-15T08:00">
+            <label>结束时间：</label>
+            <input type="datetime-local" id="end-time" value="2024-01-15T20:00">
+            <button class="btn btn-primary" onclick="loadSampleData()">加载示例数据</button>
+            <button class="btn btn-secondary" onclick="window.print()">打印报告</button>
+        </div>
+
+        <div class="summary-cards" id="summary-cards">
+            <div class="summary-card">
+                <div class="label">总体覆盖率</div>
+                <div class="value" id="overall-rate">--</div>
+                <div class="sub" id="overall-sub">等待数据加载</div>
+            </div>
+            <div class="summary-card">
+                <div class="label">达标项目</div>
+                <div class="value success" id="pass-count">--</div>
+                <div class="sub">符合预期次数</div>
+            </div>
+            <div class="summary-card">
+                <div class="label">未达标项目</div>
+                <div class="value danger" id="fail-count">--</div>
+                <div class="sub">需重点关注</div>
+            </div>
+            <div class="summary-card">
+                <div class="label">护理事件总数</div>
+                <div class="value" id="event-count">--</div>
+                <div class="sub">已提取事件</div>
+            </div>
+        </div>
+
+        <div class="chart-section">
+            <h2>各类型护理行为覆盖率对比</h2>
+            <div class="chart-container">
+                <canvas id="coverage-chart"></canvas>
+            </div>
+        </div>
+
+        <div class="table-section">
+            <h2>详细覆盖率统计表</h2>
+            <table id="coverage-table">
+                <thead>
+                    <tr>
+                        <th>护理行为类型</th>
+                        <th>实际执行次数</th>
+                        <th>预期次数</th>
+                        <th>覆盖率</th>
+                        <th>状态</th>
+                    </tr>
+                </thead>
+                <tbody id="coverage-tbody">
+                    <tr>
+                        <td colspan="5" class="empty-state">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                                <path d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                            </svg>
+                            <p>暂无数据，请点击「加载示例数据」</p>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="actions">
+            <button class="btn btn-print" onclick="window.print()">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2M6 14h12v8H6z"/>
+                </svg>
+                打印报告
+            </button>
+            <button class="btn btn-export" onclick="exportPDF()">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                </svg>
+                导出 PDF
+            </button>
+        </div>
+    </div>
+
+    <script>
+        let chart = null;
+        let currentData = null;
+
+        // 事件类型映射和图标
+        const eventIcons = {
+            '翻身': '🔄',
+            '口腔护理': '🪥',
+            '疼痛评估': '💉',
+            '输液': '💧',
+            '吸氧': '🫁',
+            '导尿': '🛏️',
+            '血糖监测': '🩸',
+            '生命体征': '📊',
+            '俯卧位通气': '🫁',
+            '约束护理': '🔒',
+            'default': '📋'
+        };
+
+        // 计算覆盖率状态
+        function getStatus(rate) {
+            if (rate >= 90) return { class: 'success', text: '达标' };
+            if (rate >= 70) return { class: 'warning', text: '警告' };
+            return { class: 'danger', text: '未达标' };
+        }
+
+        // 获取事件图标
+        function getEventIcon(eventType) {
+            return eventIcons[eventType] || eventIcons['default'];
+        }
+
+        // 加载示例数据
+        function loadSampleData() {
+            const sampleCoverage = {
+                time_range: {
+                    start: '2024-01-15T08:00',
+                    end: '2024-01-15T20:00'
+                },
+                report_time: new Date().toLocaleString('zh-CN'),
+                coverage: [
+                    { event_type: '翻身', actual_count: 12, expected_count: 12, coverage_rate: 100, time_window: 2 },
+                    { event_type: '口腔护理', actual_count: 5, expected_count: 6, coverage_rate: 83.3, time_window: 8 },
+                    { event_type: '疼痛评估', actual_count: 8, expected_count: 10, coverage_rate: 80, time_window: 6 },
+                    { event_type: '输液', actual_count: 15, expected_count: 15, coverage_rate: 100, time_window: 4 },
+                    { event_type: '生命体征', actual_count: 18, expected_count: 20, coverage_rate: 90, time_window: 4 },
+                    { event_type: '血糖监测', actual_count: 6, expected_count: 8, coverage_rate: 75, time_window: 6 },
+                    { event_type: '吸氧', actual_count: 4, expected_count: 4, coverage_rate: 100, time_window: 8 }
+                ],
+                total_events: 68
+            };
+
+            currentData = sampleCoverage;
+            renderReport(currentData);
+        }
+
+        // 渲染报告
+        function renderReport(data) {
+            // 更新时间范围显示
+            document.getElementById('report-time').textContent = `生成时间：${data.report_time}`;
+            const startDate = new Date(data.time_range.start).toLocaleString('zh-CN');
+            const endDate = new Date(data.time_range.end).toLocaleString('zh-CN');
+            document.getElementById('time-range').textContent = `统计时段：${startDate} 至 ${endDate}`;
+
+            // 更新筛选器
+            document.getElementById('start-time').value = data.time_range.start;
+            document.getElementById('end-time').value = data.time_range.end;
+
+            // 计算汇总数据
+            const totalRate = data.coverage.reduce((sum, c) => sum + c.coverage_rate, 0) / data.coverage.length;
+            const passCount = data.coverage.filter(c => c.coverage_rate >= 90).length;
+            const failCount = data.coverage.filter(c => c.coverage_rate < 70).length;
+
+            // 更新汇总卡片
+            const overallEl = document.getElementById('overall-rate');
+            overallEl.textContent = totalRate.toFixed(1) + '%';
+            overallEl.className = 'value ' + (totalRate >= 90 ? 'success' : totalRate >= 70 ? 'warning' : 'danger');
+            document.getElementById('overall-sub').textContent = `${data.coverage.length} 个护理行为类型`;
+
+            document.getElementById('pass-count').textContent = passCount;
+            document.getElementById('fail-count').textContent = failCount;
+            document.getElementById('event-count').textContent = data.total_events;
+
+            // 渲染图表
+            renderChart(data.coverage);
+
+            // 渲染表格
+            renderTable(data.coverage);
+        }
+
+        // 渲染图表
+        function renderChart(coverage) {
+            const ctx = document.getElementById('coverage-chart').getContext('2d');
+
+            if (chart) {
+                chart.destroy();
+            }
+
+            const labels = coverage.map(c => `${getEventIcon(c.event_type)} ${c.event_type}`);
+            const values = coverage.map(c => c.coverage_rate);
+            const colors = coverage.map(c => {
+                if (c.coverage_rate >= 90) return '#16a34a';
+                if (c.coverage_rate >= 70) return '#f59e0b';
+                return '#dc2626';
+            });
+
+            chart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: '覆盖率 (%)',
+                        data: values,
+                        backgroundColor: colors,
+                        borderRadius: 6,
+                        barThickness: 40
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    const item = coverage[context.dataIndex];
+                                    return `${item.actual_count}/${item.expected_count} 次 (${context.raw.toFixed(1)}%)`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            max: 100,
+                            ticks: {
+                                callback: function(value) {
+                                    return value + '%';
+                                }
+                            },
+                            grid: { color: '#e2e8f0' }
+                        },
+                        x: {
+                            grid: { display: false }
+                        }
+                    }
+                }
+            });
+        }
+
+        // 渲染表格
+        function renderTable(coverage) {
+            const tbody = document.getElementById('coverage-tbody');
+            tbody.innerHTML = '';
+
+            coverage.forEach(item => {
+                const status = getStatus(item.coverage_rate);
+                const tr = document.createElement('tr');
+
+                tr.innerHTML = `
+                    <td>${getEventIcon(item.event_type)} ${item.event_type}</td>
+                    <td>${item.actual_count}</td>
+                    <td>${item.expected_count}</td>
+                    <td>
+                        <div class="rate-bar">
+                            <div class="bar">
+                                <div class="bar-fill ${status.class}" style="width: ${item.coverage_rate}%"></div>
+                            </div>
+                            <span class="text">${item.coverage_rate.toFixed(1)}%</span>
+                        </div>
+                    </td>
+                    <td><span class="status ${status.class}">${status.text}</span></td>
+                `;
+
+                tbody.appendChild(tr);
+            });
+        }
+
+        // 导出 PDF（使用浏览器打印功能）
+        function exportPDF() {
+            window.print();
+        }
+
+        // 页面加载完成后自动加载示例数据（可选）
+        // window.onload = loadSampleData;
+    </script>
+</body>
+</html>
